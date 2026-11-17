@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { listSessions } from "@/lib/sessions.functions";
+import { listEvents, listSessions } from "@/lib/sessions.functions";
 import { Bot, User, RefreshCw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/agent-sessions")({
@@ -26,11 +25,8 @@ function Sessions() {
   });
   const active = selected ?? sessions.data?.[0]?.id ?? null;
   const events = useQuery({
-    queryKey: ["agent_events", active], enabled: !!active,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("agent_events").select("*").eq("session_id", active!).order("created_at").limit(1000);
-      if (error) throw error; return data;
-    },
+    queryKey: ["agent_events", active, key], enabled: !!active && !!key && sessions.isSuccess,
+    queryFn: () => listEvents({ data: { key, sessionId: active! } }),
   });
   const current = sessions.data?.find((s) => s.id === active);
 

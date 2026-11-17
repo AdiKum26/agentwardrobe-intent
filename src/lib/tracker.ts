@@ -1,6 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
 import { getSessionId } from "./session";
-import { ensureSession as ensureSessionFn } from "./sessions.functions";
+import { ensureSession as ensureSessionFn, logEvents } from "./sessions.functions";
 
 export type TrackEventType = "page_view" | "click" | "search" | "filter_change" | "cart_add" | "cart_remove" | "cart_update" | "checkout_start" | "pre_checkout_review" | "order_placed";
 
@@ -19,8 +18,7 @@ async function flush() {
   const batch = queue; queue = [];
   if (!batch.length) return;
   await ensureSession(batch[0]!.session_id);
-  const { error } = await supabase.from("agent_events").insert(batch as never);
-  if (error) console.warn("track", error.message);
+  try { await logEvents({ data: { events: batch } }); } catch (e) { console.warn("track", e); }
 }
 
 export function track(type: TrackEventType, payload: Record<string, unknown> = {}) {

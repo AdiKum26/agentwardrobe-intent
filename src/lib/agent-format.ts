@@ -113,14 +113,11 @@ export function renderAgentDoc(path: string, url: URL, format: Format): Response
 
 /** Server-side log of an agent document request (best effort). */
 export async function logAgentRequest(request: Request, path: string, format: Format) {
-  const base = process.env["SUPABASE_URL"], key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!base || !key) return;
   const url = new URL(request.url);
   const sid = url.searchParams.get("session") || request.headers.get("x-agent-session") || `srv_${(request.headers.get("user-agent") || "unknown").replace(/[^\w]/g, "").slice(0, 24)}`;
-  const h = { apikey: key, "content-type": "application/json" };
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("agent_sessions").upsert({ id: sid.slice(0, 64), user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400), is_agent: true, last_seen_at: new Date().toISOString() }, { onConflict: "id" });
-    await fetch(`${base}/rest/v1/agent_events`, { method: "POST", headers: { ...h, prefer: "return=minimal" }, body: JSON.stringify({ session_id: sid.slice(0, 64), type: "agent_doc_view", path: url.pathname + url.search, payload: { format, page: path } }) });
+    await supabaseAdmin.from("agent_events").insert({ session_id: sid.slice(0, 64), type: "agent_doc_view", path: (url.pathname + url.search).slice(0, 500), payload: { format, page: path } });
   } catch (e) { console.warn("agent log failed", e); }
 }

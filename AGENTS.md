@@ -32,5 +32,5 @@ use the editor.
 ## Store architecture
 - Catalog is static app code in `src/lib/catalog.ts`; HTML pages and agent documents both read from it so they never drift.
 - Agent-friendly Markdown/JSON/YAML is served by a request middleware in `src/start.ts` (`src/lib/agent-format.ts`); only text-only agent user agents are auto-switched, browser-driving agents keep HTML so they can click.
-- All tracking goes through `track()` in `src/lib/tracker.ts`; `agent_sessions` is server-only (written/read via `src/lib/sessions.functions.ts` with the service role, dashboard gated by the DASHBOARD_KEY secret) so session data is never exposed to visitors; keep `data-testid` on every interactive element for stable agent targeting.
+- All tracking goes through `track()` in `src/lib/tracker.ts`; `agent_sessions` and `agent_events` are server-only (written/read via `src/lib/sessions.functions.ts` with the service role, dashboard gated by the DASHBOARD_KEY secret) so session data is never exposed to visitors; keep `data-testid` on every interactive element for stable agent targeting.
 - Pre-checkout verdicts come from `preCheckoutReview` in `src/lib/checkout.functions.ts`; replace its body for the LLM judge, keep its return shape.
