@@ -70,6 +70,30 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_policy_history: {
+        Row: {
+          allowed: boolean
+          changed_at: string
+          policy_id: string
+          provenance: string
+          version: number
+        }
+        Insert: {
+          allowed: boolean
+          changed_at: string
+          policy_id: string
+          provenance?: string
+          version: number
+        }
+        Update: {
+          allowed?: boolean
+          changed_at?: string
+          policy_id?: string
+          provenance?: string
+          version?: number
+        }
+        Relationships: []
+      }
       agent_rate_limits: {
         Row: {
           bucket: string

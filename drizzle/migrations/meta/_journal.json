@@ -29,6 +29,13 @@
       "when": 1794927588629,
       "tag": "0003_agent_shopping_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794928811273,
+      "tag": "0004_harden_agent_commit_and_policy_history",
+      "breakpoints": true
     }
   ]
 }

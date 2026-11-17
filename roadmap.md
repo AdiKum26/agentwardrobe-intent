@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Harden managed task commits and add private policy history
+- [x] Verify real rollback, concurrent CAS, transaction-clock expiry, and gateway text call; commit managed changes without publishing
+- [ ] Deterministic expiry-during-lock-wait check — managed query calls did not overlap; requires concurrent privileged database sessions
 - [x] Clothing marketplace store
 - [x] Agent tracking (visits, clicks, searches, cart)
 - [x] Pre-checkout hook stub
