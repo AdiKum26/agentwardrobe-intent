@@ -11,8 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentSessionsRouteImport } from './routes/agent-sessions'
+import { Route as AgentViewRouteImport } from './routes/agent-view'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as ConfirmRouteImport } from './routes/confirm'
+import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
@@ -27,6 +31,11 @@ const AgentSessionsRoute = AgentSessionsRouteImport.update({
   path: '/agent-sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentViewRoute = AgentViewRouteImport.update({
+  id: '/agent-view',
+  path: '/agent-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
@@ -35,6 +44,21 @@ const CartRoute = CartRouteImport.update({
 const CheckoutRoute = CheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmRoute = ConfirmRouteImport.update({
+  id: '/confirm',
+  path: '/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaunchRoute = LaunchRouteImport.update({
+  id: '/launch',
+  path: '/launch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -56,8 +80,12 @@ const ProductIdRoute = ProductIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agent-sessions': typeof AgentSessionsRoute
+  '/agent-view': typeof AgentViewRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/confirm': typeof ConfirmRoute
+  '/connect': typeof ConnectRoute
+  '/launch': typeof LaunchRoute
   '/search': typeof SearchRoute
   '/order/$id': typeof OrderIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -65,8 +93,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agent-sessions': typeof AgentSessionsRoute
+  '/agent-view': typeof AgentViewRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/confirm': typeof ConfirmRoute
+  '/connect': typeof ConnectRoute
+  '/launch': typeof LaunchRoute
   '/search': typeof SearchRoute
   '/order/$id': typeof OrderIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -75,8 +107,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agent-sessions': typeof AgentSessionsRoute
+  '/agent-view': typeof AgentViewRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/confirm': typeof ConfirmRoute
+  '/connect': typeof ConnectRoute
+  '/launch': typeof LaunchRoute
   '/search': typeof SearchRoute
   '/order/$id': typeof OrderIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -86,8 +122,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agent-sessions'
+    | '/agent-view'
     | '/cart'
     | '/checkout'
+    | '/confirm'
+    | '/connect'
+    | '/launch'
     | '/search'
     | '/order/$id'
     | '/product/$id'
@@ -95,8 +135,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agent-sessions'
+    | '/agent-view'
     | '/cart'
     | '/checkout'
+    | '/confirm'
+    | '/connect'
+    | '/launch'
     | '/search'
     | '/order/$id'
     | '/product/$id'
@@ -104,8 +148,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agent-sessions'
+    | '/agent-view'
     | '/cart'
     | '/checkout'
+    | '/confirm'
+    | '/connect'
+    | '/launch'
     | '/search'
     | '/order/$id'
     | '/product/$id'
@@ -114,8 +162,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentSessionsRoute: typeof AgentSessionsRoute
+  AgentViewRoute: typeof AgentViewRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
+  ConfirmRoute: typeof ConfirmRoute
+  ConnectRoute: typeof ConnectRoute
+  LaunchRoute: typeof LaunchRoute
   SearchRoute: typeof SearchRoute
   OrderIdRoute: typeof OrderIdRoute
   ProductIdRoute: typeof ProductIdRoute
@@ -137,6 +189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentSessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agent-view': {
+      id: '/agent-view'
+      path: '/agent-view'
+      fullPath: '/agent-view'
+      preLoaderRoute: typeof AgentViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cart': {
       id: '/cart'
       path: '/cart'
@@ -149,6 +208,27 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirm': {
+      id: '/confirm'
+      path: '/confirm'
+      fullPath: '/confirm'
+      preLoaderRoute: typeof ConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/launch': {
+      id: '/launch'
+      path: '/launch'
+      fullPath: '/launch'
+      preLoaderRoute: typeof LaunchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -178,8 +258,12 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentSessionsRoute: AgentSessionsRoute,
+  AgentViewRoute: AgentViewRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
+  ConfirmRoute: ConfirmRoute,
+  ConnectRoute: ConnectRoute,
+  LaunchRoute: LaunchRoute,
   SearchRoute: SearchRoute,
   OrderIdRoute: OrderIdRoute,
   ProductIdRoute: ProductIdRoute,

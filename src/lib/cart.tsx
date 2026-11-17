@@ -1,50 +1,85 @@
 import type * as React from "react";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getProduct } from "./catalog";
-import { track } from "./tracker";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { browserTask, mutateCart } from "./tasks.functions";
+import type { PublicTask, ResolvedLine, TaskLine } from "./task-types";
 
-export type CartItem = { productId: string; size: string; color: string; qty: number; price: number; name: string; image: string };
+export type CartItem = ResolvedLine;
 type Ctx = {
-  items: CartItem[]; count: number;
-  add: (i: Omit<CartItem, "price" | "name" | "image">) => void;
-  setQty: (productId: string, size: string, color: string, qty: number) => void;
-  remove: (productId: string, size: string, color: string) => void;
-  clear: () => void;
+  items: CartItem[];
+  count: number;
+  task: PublicTask | undefined;
+  pending: boolean;
+  error: string | null;
+  add: (line: TaskLine) => Promise<void>;
+  setQty: (productId: string, size: string, color: string, qty: number) => Promise<void>;
+  remove: (productId: string, size: string, color: string) => Promise<void>;
+  clear: () => Promise<void>;
+  refresh: () => Promise<unknown>;
 };
-// Keep one context instance across hot reloads so the provider and consumers always match.
+// Keep the provider and consumers on one context across hot reloads.
 const g = globalThis as { __agentcartCartCtx?: React.Context<Ctx | null> };
-const CartContext = g.__agentcartCartCtx ?? (g.__agentcartCartCtx = createContext<Ctx | null>(null));
-const KEY = "agentcart_cart";
-const same = (a: CartItem, id: string, s: string, c: string) => a.productId === id && a.size === s && a.color === c;
+const CartContext =
+  g.__agentcartCartCtx ?? (g.__agentcartCartCtx = createContext<Ctx | null>(null));
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => { try { setItems(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { /* empty */ } setLoaded(true); }, []);
-  useEffect(() => { if (loaded) localStorage.setItem(KEY, JSON.stringify(items)); }, [items, loaded]);
-
-  const add: Ctx["add"] = ({ productId, size, color, qty }) => {
-    const p = getProduct(productId);
-    if (!p) throw new Error("Unknown product");
-    if (!p.sizes.includes(size)) throw new Error("Invalid size");
-    if (!p.colors.includes(color)) throw new Error("Invalid color");
-    setItems((prev) => {
-      const ex = prev.find((i) => same(i, productId, size, color));
-      if (ex) return prev.map((i) => (same(i, productId, size, color) ? { ...i, qty: i.qty + qty } : i));
-      return [...prev, { productId, size, color, qty, price: p.price, name: p.name, image: p.image }];
-    });
-    track("cart_add", { productId, size, color, qty, price: p.price });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const enabled = /^\/(?:|search|product\/[^/]+|cart|checkout|agent-view)$/i.test(
+    pathname.replace(/\/+$/, "") || "/",
+  );
+  const queryClient = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const mutationBusy = useRef(false);
+  const query = useQuery({
+    queryKey: ["browser-task", pathname],
+    queryFn: ({ signal }) => browserTask({ signal }),
+    enabled: enabled && !saving,
+    retry: false,
+  });
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const update = async (operation: "add" | "set" | "remove" | "clear", line?: TaskLine) => {
+    if (mutationBusy.current) throw new Error("Wait for the current cart change to finish");
+    mutationBusy.current = true;
+    setSaving(true);
+    setMutationError(null);
+    try {
+      // Cancel stale reads before writing so they cannot overwrite the new server cart.
+      await queryClient.cancelQueries({ queryKey: ["browser-task"] });
+      const task = await mutateCart({ data: { operation, line } });
+      queryClient.setQueriesData({ queryKey: ["browser-task"] }, task);
+    } catch (error) {
+      setMutationError(error instanceof Error ? error.message : "Could not update cart");
+      throw error;
+    } finally {
+      mutationBusy.current = false;
+      setSaving(false);
+    }
   };
-  const setQty: Ctx["setQty"] = (productId, size, color, qty) => {
-    if (qty <= 0) return remove(productId, size, color);
-    setItems((prev) => prev.map((i) => (same(i, productId, size, color) ? { ...i, qty } : i)));
-    track("cart_update", { productId, size, color, qty });
-  };
-  const remove: Ctx["remove"] = (productId, size, color) => {
-    setItems((prev) => prev.filter((i) => !same(i, productId, size, color)));
-    track("cart_remove", { productId, size, color });
-  };
-  const clear = () => setItems([]);
-  return <CartContext.Provider value={{ items, count: items.reduce((s, i) => s + i.qty, 0), add, setQty, remove, clear }}>{children}</CartContext.Provider>;
+  const items = enabled ? (query.data?.items ?? []) : [];
+  return (
+    <CartContext.Provider
+      value={{
+        items,
+        count: items.reduce((count, item) => count + item.qty, 0),
+        task: enabled ? query.data : undefined,
+        pending: saving || (enabled && query.isLoading),
+        error: mutationError ?? (enabled && query.error ? query.error.message : null),
+        add: (line) => update("add", line),
+        setQty: (productId, size, color, qty) =>
+          update(qty <= 0 ? "remove" : "set", { productId, size, color, qty: Math.max(1, qty) }),
+        remove: (productId, size, color) => update("remove", { productId, size, color, qty: 1 }),
+        clear: () => update("clear"),
+        refresh: () => query.refetch(),
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
 }
-export function useCart() { const c = useContext(CartContext); if (!c) throw new Error("CartProvider missing"); return c; }
+
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) throw new Error("CartProvider missing");
+  return context;
+}

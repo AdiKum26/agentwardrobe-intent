@@ -1,12 +1,26 @@
 # AgentCart
 
-> A demo clothing marketplace (men, women, kids, shoes, accessories) built for testing AI shopping agents. No real payments.
+A merchant-controlled shopping-agent demonstration. No real payments or fulfillment. Provider label: ChatGPT — demo identity (not verified provider attribution).
 
-Every page is also available as Markdown, JSON or YAML: add `.md`, `.json` or `.yaml` to the URL, or send `Accept: text/markdown`. Pass `?session=<id>` to tie your activity to a tracked session.
+## Start here
 
-## Pages
+Connect an MCP client to /mcp (Streamable HTTP POST). Only four tools are exposed:
+- prepare_shopping_task: submit the agent-reported instruction and proposed constraints; returns pending task, private task capability and shopper confirmation URL.
+- get_shopping_task: check progress using that task capability.
+- create_browser_launch: after shopper confirmation and merchant allowance, issue a 60-second single-use URL. Open it in the shopping browser; launch code is in the fragment and becomes an HttpOnly cookie.
+- read_agent_page: read authorized pages as md/json/yaml using the task capability. It shares the server cart with the admitted browser.
 
-- [Home](/index.md): Categories and featured products.
-- [Search](/search.md?q=hoodie): Search and filter by category, size, color, price; sort by price or rating.
-- [Product example](/product/hoodie-classic.md): Full details, sizes, colors, stock and how to buy.
-- [Checkout](/checkout.md): Steps to place an order.
+The shopper must open /confirm?task=<id> and sign in with the separate shopper passcode. A task capability, task URL, user agent or ?session= value cannot approve consent. The merchant controls admission at /agent-sessions. Shopping permission expires after at most 30 minutes and permits one demo order. The browser and MCP client have separate cookies.
+
+## Admitted browser pages
+
+- /: Storefront; /agent-view: lightweight clickable store with Markdown/YAML/JSON tabs.
+- /search?q=sneakers&category=shoes&size=9&color=White: shared catalog search.
+- /product/sneakers-essential: choose size-9, White, quantity 1; add-to-cart.
+- /cart: server cart; /checkout: rules and semantic judge, then server-recorded demo receipt.
+
+Admitted requests support .md/.json/.yaml/.yml suffixes, ?format=, Accept headers, and ?agent=1. ?view=html forces HTML. Text-only agent UAs select Markdown; browser-driving agents keep HTML. Documents include the authorized task cart/totals, but have no cart mutation API. Use the admitted browser to change the cart or place the demo order. Browser callers never submit authoritative prices or order outcomes.
+
+Recording fixture: Essential Sneakers $96.99, White, size 9, qty 1; total $104.75 including tax/shipping, within a $120 permission. Classic Sneakers total $126.35 and must be rejected under that permission. No real card or address is required.
+
+Credentials, task capabilities and browser launch URLs must stay private. See /connect for setup. ChatGPT manages its own action confirmations independently.

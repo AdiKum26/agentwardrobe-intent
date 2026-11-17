@@ -2,7 +2,7 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
-import { logAgentRequest, renderAgentDoc, resolveAgentRequest } from "./lib/agent-format";
+import { resolveAgentRequest } from "./lib/agent-format";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -19,12 +19,75 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Serves Markdown/JSON/YAML versions of store pages to agents (see src/lib/agent-format.ts).
-const agentFormatMiddleware = createMiddleware().server(async ({ next, request }) => {
+// All store representations share cookie admission; URL/session/UA labels never grant access.
+const admissionMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const url = new URL(request.url);
+  if (url.pathname === "/mcp") return (await import("./lib/mcp.server")).handleMcp(request);
   const hit = resolveAgentRequest(request);
-  if (!hit) return next();
-  await logAgentRequest(request, hit.path, hit.format);
-  return renderAgentDoc(hit.path, new URL(request.url), hit.format);
+  const storePath =
+    /^\/(?:$|index\.(?:md|json|ya?ml)$|search(?:\.(?:md|json|ya?ml))?$|product\/[^/]+$|cart(?:\.(?:md|json|ya?ml))?$|checkout(?:\.(?:md|json|ya?ml))?$|agent-view$|order\/[^/]+$)/.test(
+      url.pathname,
+    );
+  if (!storePath && !hit) return next();
+  try {
+    const s = await import("./lib/tasks.server");
+    const { row, policy } = await s.browserAdmission(
+      s.requestBrowserCookie(request),
+      url.pathname.startsWith("/order/"),
+    );
+    if (hit) {
+      const { taskDocument } = await import("./lib/task-document.server");
+      const body = await taskDocument(
+        row,
+        hit.path,
+        hit.format,
+        Object.fromEntries(url.searchParams),
+      );
+      await s.commit(
+        row,
+        row.state,
+        [
+          s.event(
+            "agent_doc_view",
+            { path: hit.path, format: hit.format },
+            "server:admitted-document",
+          ),
+        ],
+        policy.version,
+      );
+      return new Response(body, {
+        headers: {
+          "content-type":
+            hit.format === "md"
+              ? "text/markdown; charset=utf-8"
+              : hit.format === "json"
+                ? "application/json; charset=utf-8"
+                : "application/yaml; charset=utf-8",
+          "cache-control": "no-store",
+          vary: "cookie, accept, user-agent",
+          "referrer-policy": "no-referrer",
+        },
+      });
+    }
+  } catch {
+    return request.headers.get("accept")?.includes("text/html") && !hit
+      ? new Response(null, {
+          status: 302,
+          headers: { location: "/connect", "cache-control": "no-store" },
+        })
+      : Response.json(
+          {
+            error:
+              "Approved shopper permission and merchant admission required. Start at /connect.",
+          },
+          { status: 403, headers: { "cache-control": "no-store" } },
+        );
+  }
+  const { setResponseHeader } = await import("@tanstack/react-start/server");
+  setResponseHeader("Cache-Control", "no-store");
+  setResponseHeader("Vary", "Cookie");
+  const result = await next();
+  return result;
 });
 
 // Start installs this automatically when src/start.ts is absent; defining the
@@ -42,5 +105,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, agentFormatMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, admissionMiddleware, csrfMiddleware],
 }));

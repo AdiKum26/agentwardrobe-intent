@@ -24,3 +24,7 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Merchant-controlled checkout demo
+
+See [demo operations and rehearsal](agent-checkout-operations.md) for backend prerequisites, MCP setup, shopper confirmation, one-time browser launches, checkout and evidence export. Start at `/connect`; merchant controls are at `/agent-sessions`. Cart and demo receipts are server-owned.
