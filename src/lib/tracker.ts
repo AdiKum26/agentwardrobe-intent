@@ -1,17 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionId } from "./session";
-import { isAgentUserAgent } from "./agent-detect";
+import { ensureSession as ensureSessionFn } from "./sessions.functions";
 
 export type TrackEventType = "page_view" | "click" | "search" | "filter_change" | "cart_add" | "cart_remove" | "cart_update" | "checkout_start" | "pre_checkout_review" | "order_placed";
 
 let ensured: PromiseLike<unknown> | null = null;
 function ensureSession(id: string) {
   if (!ensured) {
-    const ua = navigator.userAgent;
-    ensured = supabase.from("agent_sessions").upsert(
-      { id, user_agent: ua, is_agent: isAgentUserAgent(ua) || !!navigator.webdriver, last_seen_at: new Date().toISOString() },
-      { onConflict: "id" },
-    ).then(({ error }) => { if (error) { console.warn("session", error.message); ensured = null; } });
+    ensured = ensureSessionFn({ data: { id, webdriver: !!navigator.webdriver } }).catch((e: unknown) => { console.warn("session", e); ensured = null; });
   }
   return ensured;
 }

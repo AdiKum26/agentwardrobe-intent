@@ -7,7 +7,6 @@ import { useCart } from "@/lib/cart";
 import { track, flushNow } from "@/lib/tracker";
 import { getSessionId } from "@/lib/session";
 import { preCheckoutReview } from "@/lib/checkout.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { Summary } from "@/components/store/Summary";
 import { Button } from "@/components/ui/button";
 
@@ -42,7 +41,6 @@ function Checkout() {
       const sessionId = getSessionId();
       const review = await preCheckoutReview({ data: { sessionId, total: t.total, items: items.map(({ productId, size, color, qty, price }) => ({ productId, size, color, qty, price })) } });
       track("pre_checkout_review", review);
-      await supabase.from("agent_sessions").update({ judge_verdict: review as never }).eq("id", sessionId);
       if (review.decision !== "approved") { setVerdict(review.reason); return; }
       const orderId = `AC-${Date.now().toString(36).toUpperCase()}`;
       const order = { id: orderId, items, totals: t, shipTo: { fullName: form.fullName, city: form.city, zip: form.zip }, placedAt: new Date().toISOString() };

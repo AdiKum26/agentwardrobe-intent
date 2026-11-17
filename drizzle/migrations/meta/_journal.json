@@ -8,6 +8,13 @@
       "when": 1794899209465,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794899808478,
+      "tag": "0001_lock_agent_sessions",
+      "breakpoints": true
     }
   ]
 }

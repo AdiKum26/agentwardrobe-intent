@@ -15,6 +15,12 @@ export const preCheckoutReview = createServerFn({ method: "POST" })
     return d;
   })
   .handler(async ({ data }): Promise<ReviewVerdict> => {
-    if (data.items.length === 0) return { decision: "rejected", reason: "Cart is empty", reviewer: "stub" };
-    return { decision: "approved", reason: "Stub reviewer: auto-approved", reviewer: "stub" };
+    const verdict: ReviewVerdict = data.items.length === 0
+      ? { decision: "rejected", reason: "Cart is empty", reviewer: "stub" }
+      : { decision: "approved", reason: "Stub reviewer: auto-approved", reviewer: "stub" };
+    if (/^[\w-]{4,64}$/.test(data.sessionId)) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("agent_sessions").update({ judge_verdict: verdict as never }).eq("id", data.sessionId);
+    }
+    return verdict;
   });

@@ -119,7 +119,8 @@ export async function logAgentRequest(request: Request, path: string, format: Fo
   const sid = url.searchParams.get("session") || request.headers.get("x-agent-session") || `srv_${(request.headers.get("user-agent") || "unknown").replace(/[^\w]/g, "").slice(0, 24)}`;
   const h = { apikey: key, "content-type": "application/json" };
   try {
-    await fetch(`${base}/rest/v1/agent_sessions`, { method: "POST", headers: { ...h, prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id: sid.slice(0, 64), user_agent: request.headers.get("user-agent"), is_agent: true, last_seen_at: new Date().toISOString() }) });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("agent_sessions").upsert({ id: sid.slice(0, 64), user_agent: (request.headers.get("user-agent") ?? "").slice(0, 400), is_agent: true, last_seen_at: new Date().toISOString() }, { onConflict: "id" });
     await fetch(`${base}/rest/v1/agent_events`, { method: "POST", headers: { ...h, prefer: "return=minimal" }, body: JSON.stringify({ session_id: sid.slice(0, 64), type: "agent_doc_view", path: url.pathname + url.search, payload: { format, page: path } }) });
   } catch (e) { console.warn("agent log failed", e); }
 }

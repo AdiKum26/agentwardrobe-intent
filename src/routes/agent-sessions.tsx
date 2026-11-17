@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { listSessions } from "@/lib/sessions.functions";
 import { Bot, User, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,12 +17,12 @@ export const Route = createFileRoute("/agent-sessions")({
 
 function Sessions() {
   const [selected, setSelected] = useState<string | null>(null);
+  const [key, setKey] = useState("");
+  const [draft, setDraft] = useState("");
+  useEffect(() => { setKey(sessionStorage.getItem("agentcart_dash_key") || ""); }, []);
   const sessions = useQuery({
-    queryKey: ["agent_sessions"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("agent_sessions").select("*").order("last_seen_at", { ascending: false }).limit(100);
-      if (error) throw error; return data;
-    },
+    queryKey: ["agent_sessions", key], enabled: !!key, retry: false,
+    queryFn: () => listSessions({ data: { key } }),
   });
   const active = selected ?? sessions.data?.[0]?.id ?? null;
   const events = useQuery({
@@ -32,6 +33,17 @@ function Sessions() {
     },
   });
   const current = sessions.data?.find((s) => s.id === active);
+
+  if (!key || sessions.isError) return (
+    <form className="mx-auto max-w-sm space-y-3 px-4 py-20" onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem("agentcart_dash_key", draft); setKey(draft); }}>
+      <h1 className="text-2xl font-bold">Agent sessions</h1>
+      <label className="block text-sm">Dashboard passcode
+        <input type="password" value={draft} onChange={(e) => setDraft(e.target.value)} data-testid="dashboard-key" className="mt-1 w-full rounded-md border bg-background px-3 py-2" />
+      </label>
+      {sessions.isError && <p role="alert" className="text-sm text-deal">{(sessions.error as Error).message}</p>}
+      <Button type="submit" className="w-full">Open dashboard</Button>
+    </form>
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
