@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CATEGORIES, CATEGORY_LABEL, PRODUCTS, searchProducts, validateSearch, type SearchParams } from "@/lib/catalog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ProductCard } from "@/components/store/ProductCard";
 import { track } from "@/lib/tracker";
 
@@ -31,11 +32,12 @@ function SearchPage() {
     track("filter_change", patch as Record<string, unknown>);
     navigate({ search: (prev) => ({ ...prev, ...patch }) });
   };
+  const isDesktop = !useIsMobile();
   const sizes = s.category ? Array.from(new Set(PRODUCTS.filter((p) => p.category === s.category).flatMap((p) => p.sizes))) : ALL_SIZES;
 
   return (
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:grid-cols-[220px_1fr]">
-      <aside className="space-y-6 text-sm" aria-label="Filters">
+      <details className="group md:open:block" open={isDesktop} aria-label="Filters"><summary className="mb-3 cursor-pointer rounded-md border bg-card px-3 py-2 text-sm font-semibold md:hidden">Filters</summary><aside className="space-y-6 text-sm">
         <Facet title="Category">
           <FacetBtn active={!s.category} onClick={() => set({ category: undefined, size: undefined })} testid="filter-category-all">All</FacetBtn>
           {CATEGORIES.map((c) => <FacetBtn key={c} active={s.category === c} onClick={() => set({ category: c, size: undefined })} testid={`filter-category-${c}`}>{CATEGORY_LABEL[c]}</FacetBtn>)}
@@ -55,7 +57,7 @@ function SearchPage() {
           {ALL_COLORS.map((c) => <FacetBtn key={c} active={s.color === c} onClick={() => set({ color: s.color === c ? undefined : c })} testid={`filter-color-${c}`}>{c}</FacetBtn>)}
         </Facet>
         <Link to="/search" search={{}} className="text-xs font-semibold text-primary underline" data-testid="filter-clear">Clear all filters</Link>
-      </aside>
+      </aside></details>
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">

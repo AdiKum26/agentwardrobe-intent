@@ -36,7 +36,7 @@ export function SiteHeader() {
         </Link>
       </div>
       <nav className="bg-header-muted">
-        <div className="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm">
+        <div className="mx-auto flex max-w-7xl gap-5 overflow-x-auto whitespace-nowrap px-4 py-2 text-sm">
           <Link to="/search" search={{}} className="opacity-90 hover:opacity-100">All</Link>
           {CATEGORIES.map((c) => (
             <Link key={c} to="/search" search={{ category: c }} data-testid={`nav-${c}`} className="opacity-90 hover:opacity-100">{CATEGORY_LABEL[c]}</Link>
