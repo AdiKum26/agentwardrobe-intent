@@ -25,6 +25,14 @@ A fake (no real payments) Amazon-style clothing store that both humans and AI ag
 - Events saved to Lovable Cloud (sessions + events tables) so they persist and are viewable in the dashboard.
 - Each session has empty `user_intent` and `judge_verdict` fields reserved for your later work.
 
+## Agent-friendly formats (when agent traffic is detected)
+- Detection: known AI user agents (GPTBot, ClaudeBot, PerplexityBot, ChatGPT-User, etc.), `Accept: text/markdown` or `application/json` headers, or `?format=` / `?agent=1` flags.
+- Every page also available as Markdown, JSON, or YAML: add `.md` / `.json` / `.yaml` to the URL (e.g. `/product/123.md`, `/search.json?q=jeans`).
+- Detected agents are offered (or redirected to) the Markdown version automatically; humans always get the normal site.
+- Text versions list products, prices, sizes, stock, and the exact links/actions to take next (add to cart, view cart, checkout).
+- `/llms.txt` at the root describes the store and how to navigate it.
+- Requests to these versions are logged as tracked events too.
+
 ## Checkout hook (stub for your future judge)
 - Before "Place order" completes, the app calls one `preCheckoutReview(session, cart)` hook. For now it returns "approved" and logs it. You replace it later with the LLM judge + email/message confirmation.
 
@@ -35,4 +43,5 @@ Marketplace-dense but refined: off-white background, deep ink navy header, amber
 - TanStack Start routes per page above; cart in React context + localStorage.
 - Lovable Cloud tables: `agent_sessions(id, created_at, user_agent, user_intent jsonb, judge_verdict jsonb)`, `agent_events(id, session_id, type, path, payload jsonb, created_at)`; anon insert allowed, reads for dashboard.
 - Server function `logEvent` batches inserts; `preCheckoutReview` server function stub.
+- Server routes serve `.md/.json/.yaml` variants from the same catalog data; a request middleware handles agent detection.
 - Later: MCP server exposing `search_products`, `add_to_cart`, `get_cart` tools, plus intent ingestion endpoint for AP2 mandates — out of scope now.
