@@ -1,0 +1,12 @@
+# AgentCart
+
+> A demo clothing marketplace (men, women, kids, shoes, accessories) built for testing AI shopping agents. No real payments.
+
+Every page is also available as Markdown, JSON or YAML: add `.md`, `.json` or `.yaml` to the URL, or send `Accept: text/markdown`. Pass `?session=<id>` to tie your activity to a tracked session.
+
+## Pages
+
+- [Home](/index.md): Categories and featured products.
+- [Search](/search.md?q=hoodie): Search and filter by category, size, color, price; sort by price or rating.
+- [Product example](/product/hoodie-classic.md): Full details, sizes, colors, stock and how to buy.
+- [Checkout](/checkout.md): Steps to place an order.

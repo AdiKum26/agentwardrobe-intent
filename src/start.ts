@@ -1,6 +1,8 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { logAgentRequest, renderAgentDoc, resolveAgentRequest } from "./lib/agent-format";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -17,6 +19,14 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Serves Markdown/JSON/YAML versions of store pages to agents (see src/lib/agent-format.ts).
+const agentFormatMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const hit = resolveAgentRequest(request);
+  if (!hit) return next();
+  await logAgentRequest(request, hit.path, hit.format);
+  return renderAgentDoc(hit.path, new URL(request.url), hit.format);
+});
+
 // Start installs this automatically when src/start.ts is absent; defining the
 // file opts out, so re-add it explicitly to keep server functions protected
 // from cross-site requests.
@@ -31,5 +41,6 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  functionMiddleware: [attachSupabaseAuth],
+  requestMiddleware: [errorMiddleware, agentFormatMiddleware, csrfMiddleware],
 }));

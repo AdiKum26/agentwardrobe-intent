@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Store architecture
+- Catalog is static app code in `src/lib/catalog.ts`; HTML pages and agent documents both read from it so they never drift.
+- Agent-friendly Markdown/JSON/YAML is served by a request middleware in `src/start.ts` (`src/lib/agent-format.ts`); only text-only agent user agents are auto-switched, browser-driving agents keep HTML so they can click.
+- All tracking goes through `track()` in `src/lib/tracker.ts` into the `agent_sessions` / `agent_events` tables; keep `data-testid` on every interactive element for stable agent targeting.
+- Pre-checkout verdicts come from `preCheckoutReview` in `src/lib/checkout.functions.ts`; replace its body for the LLM judge, keep its return shape.

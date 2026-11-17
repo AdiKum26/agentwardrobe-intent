@@ -9,6 +9,12 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { CartProvider } from "../lib/cart";
+import { SiteHeader, SiteFooter } from "../components/store/SiteHeader";
+import { Toaster } from "../components/ui/sonner";
+import { track } from "../lib/tracker";
+import { getSessionId } from "../lib/session";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -81,11 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "AgentCart — Clothing marketplace" },
+      { name: "description", content: "Shop tees, denim, dresses, outerwear, sneakers and more." },
+      { property: "og:title", content: "AgentCart — Clothing marketplace" },
+      { property: "og:description", content: "Shop tees, denim, dresses, outerwear, sneakers and more." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -96,6 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" },
+      { rel: "alternate", type: "text/markdown", href: "/index.md" },
     ],
   }),
   shellComponent: RootShell,
@@ -123,8 +132,41 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <CartProvider>
+        <Tracking />
+        <div className="flex min-h-screen flex-col">
+          <SiteHeader />
+          <main className="flex-1">
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </main>
+          <SiteFooter />
+        </div>
+        <Toaster />
+      </CartProvider>
     </QueryClientProvider>
   );
+}
+
+function Tracking() {
+  const location = useLocation();
+  useEffect(() => {
+    getSessionId();
+    track("page_view", { referrer: document.referrer || null });
+  }, [location.href]);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest("a,button,[role=button],input[type=checkbox],input[type=radio],select");
+      if (!el) return;
+      track("click", {
+        testid: el.getAttribute("data-testid"),
+        tag: el.tagName.toLowerCase(),
+        text: (el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 80),
+        href: el.getAttribute("href"),
+      });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+  return null;
 }
