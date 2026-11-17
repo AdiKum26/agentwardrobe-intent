@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { getProduct } from "./catalog";
 import { track } from "./tracker";
@@ -10,7 +11,9 @@ type Ctx = {
   remove: (productId: string, size: string, color: string) => void;
   clear: () => void;
 };
-const CartContext = createContext<Ctx | null>(null);
+// Keep one context instance across hot reloads so the provider and consumers always match.
+const g = globalThis as { __agentcartCartCtx?: React.Context<Ctx | null> };
+const CartContext = g.__agentcartCartCtx ?? (g.__agentcartCartCtx = createContext<Ctx | null>(null));
 const KEY = "agentcart_cart";
 const same = (a: CartItem, id: string, s: string, c: string) => a.productId === id && a.size === s && a.color === c;
 
