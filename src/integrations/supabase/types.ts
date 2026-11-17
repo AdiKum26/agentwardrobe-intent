@@ -49,6 +49,45 @@ export type Database = {
           },
         ]
       }
+      agent_policies: {
+        Row: {
+          allowed: boolean
+          id: string
+          updated_at: string | null
+          version: number
+        }
+        Insert: {
+          allowed?: boolean
+          id: string
+          updated_at?: string | null
+          version?: number
+        }
+        Update: {
+          allowed?: boolean
+          id?: string
+          updated_at?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
+      agent_rate_limits: {
+        Row: {
+          bucket: string
+          hits: number
+          reset_at: string
+        }
+        Insert: {
+          bucket: string
+          hits: number
+          reset_at: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          reset_at?: string
+        }
+        Relationships: []
+      }
       agent_sessions: {
         Row: {
           created_at: string
@@ -79,12 +118,84 @@ export type Database = {
         }
         Relationships: []
       }
+      shopping_tasks: {
+        Row: {
+          created_at: string | null
+          id: string
+          revision: number
+          state: Json
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id: string
+          revision?: number
+          state: Json
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          revision?: number
+          state?: Json
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      task_evidence: {
+        Row: {
+          created_at: string | null
+          id: string
+          payload: Json
+          provenance: string
+          task_id: string
+          type: string
+        }
+        Insert: {
+          created_at?: string | null
+          id: string
+          payload?: Json
+          provenance: string
+          task_id: string
+          type: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          payload?: Json
+          provenance?: string
+          task_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_evidence_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "shopping_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      agent_commit_task: {
+        Args: {
+          p_events: Json
+          p_id: string
+          p_policy_version?: number
+          p_revision: number
+          p_state: Json
+        }
+        Returns: number
+      }
+      agent_rate_limit: {
+        Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
