@@ -15,6 +15,8 @@ const backend = vi.hoisted(() => ({
   publicTask: vi.fn(),
   commit: vi.fn(),
   event: vi.fn(),
+  digest: vi.fn(),
+  confirmFromMcp: vi.fn(),
 }));
 vi.mock("./tasks.server", () => backend);
 import { handleMcp } from "./mcp.server";
@@ -38,18 +40,52 @@ type RpcResponse = {
     }[];
     content?: { type: string; text: string }[];
     isError?: boolean;
+    resultType?: string;
+    requestState?: string;
+    inputRequests?: Record<string, { method: string; params: Record<string, unknown> }>;
   };
   error?: { code: number; message: string };
 };
-async function rpc(method: string, params: Record<string, unknown> = {}) {
+async function rpc(method: string, params: Record<string, unknown> = {}, modern = false) {
   const response = await handleMcp(
     new Request(endpoint, {
       method: "POST",
-      headers: standardHeaders,
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      headers: modern
+        ? {
+            ...standardHeaders,
+            "MCP-Protocol-Version": "2026-07-28",
+            "Mcp-Method": method,
+            ...(params["name"] ? { "Mcp-Name": String(params["name"]) } : {}),
+          }
+        : standardHeaders,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: modern
+          ? {
+              ...params,
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": { name: "ChatGPT test", version: "1.0" },
+                "io.modelcontextprotocol/clientCapabilities": {
+                  elicitation: { form: {} },
+                  extensions: { "openai/elicitation": { form: {} } },
+                },
+              },
+            }
+          : params,
+      }),
     }),
   );
-  return { response, message: (await response.json()) as RpcResponse };
+  const body = await response.text();
+  const json = response.headers.get("content-type")?.includes("text/event-stream")
+    ? body
+        .split("\n")
+        .find((line) => line.startsWith("data: "))!
+        .slice(6)
+    : body;
+  return { response, message: JSON.parse(json) as RpcResponse };
 }
 const tool = (name: string, args: Record<string, unknown>) =>
   rpc("tools/call", { name, arguments: args });
@@ -58,6 +94,11 @@ const toolText = (message: RpcResponse) => message.result?.content?.[0]?.text ??
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
   vi.clearAllMocks();
+  vi.stubEnv("DEMO_SHOPPER_KEY", "shopper-test-passcode");
+  backend.digest.mockImplementation(async (value: string) => {
+    const { createHash } = await import("node:crypto");
+    return createHash("sha256").update(value).digest("hex");
+  });
   backend.row = {
     id: taskId,
     revision: 3,
@@ -108,10 +149,13 @@ beforeEach(() => {
     provenance,
   }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("MCP Streamable HTTP transport", () => {
-  it("initializes through the official SDK and exposes exactly four tools", async () => {
+  it("initializes through the official SDK and exposes five tools", async () => {
     const initialized = await rpc("initialize", {
       protocolVersion: "2025-11-25",
       capabilities: {},
@@ -124,6 +168,7 @@ describe("MCP Streamable HTTP transport", () => {
     const listed = await rpc("tools/list");
     expect(listed.response.status).toBe(200);
     expect(listed.message.result?.tools?.map((item) => item.name).sort()).toEqual([
+      "confirm_shopping_task",
       "create_browser_launch",
       "get_shopping_task",
       "prepare_shopping_task",
@@ -179,7 +224,7 @@ describe("MCP Streamable HTTP transport", () => {
       label: "missing Streamable HTTP accept",
       body: "{}",
       headers: { ...standardHeaders, Accept: "application/json" },
-      status: 406,
+      status: 400,
     },
   ])("rejects $label", async ({ body, headers, status }) => {
     const response = await handleMcp(new Request(endpoint, { method: "POST", headers, body }));
@@ -303,5 +348,106 @@ describe("MCP tool boundaries", () => {
     const denied = await tool("create_browser_launch", args);
     expect(denied.message.result?.isError).toBe(true);
     expect(toolText(denied.message)).toContain("blocked");
+  });
+});
+
+describe("native task confirmation", () => {
+  const confirmCall = (extra: Record<string, unknown> = {}) =>
+    rpc(
+      "tools/call",
+      {
+        name: "confirm_shopping_task",
+        arguments: { taskId, capability },
+        ...extra,
+      },
+      true,
+    );
+  beforeEach(() => {
+    backend.row.state.status = "pending";
+  });
+
+  it("shows exact scope, then accepts a host response bound to the same pending revision", async () => {
+    const first = await confirmCall();
+    expect(first.message.result?.resultType, JSON.stringify(first)).toBe("input_required");
+    const prompt = first.message.result?.inputRequests?.["shopping_permission"]?.params;
+    expect(prompt?.["message"]).toContain("$120.00 including tax and shipping");
+    expect(prompt?.["message"]).toContain("White Sneakers, size 9");
+    expect(prompt?.["_meta"]).toMatchObject({
+      "openai/elicitation": { requestedSchema: { properties: { approve: { default: false } } } },
+    });
+    expect(backend.confirmFromMcp).not.toHaveBeenCalled();
+    backend.confirmFromMcp.mockResolvedValue({ taskId, status: "approved" });
+    const retry = await confirmCall({
+      requestState: first.message.result?.requestState,
+      inputResponses: { shopping_permission: { action: "accept", content: { approve: true } } },
+    });
+    expect(retry.message.error).toBeUndefined();
+    expect(retry.message.result?.isError).not.toBe(true);
+    expect(backend.confirmFromMcp).toHaveBeenCalledExactlyOnceWith(taskId, capability, 3);
+  });
+
+  it.each(["decline", "cancel", "unchecked"])("leaves %s permission pending", async (action) => {
+    const first = await confirmCall();
+    await confirmCall({
+      requestState: first.message.result?.requestState,
+      inputResponses: {
+        shopping_permission:
+          action === "unchecked" ? { action: "accept", content: { approve: false } } : { action },
+      },
+    });
+    expect(backend.confirmFromMcp).not.toHaveBeenCalled();
+    expect(backend.issueLaunch).not.toHaveBeenCalled();
+  });
+
+  it("rejects tampered state, unsolicited acceptance, changed scope and agent approval arguments", async () => {
+    const first = await confirmCall();
+    const inputResponses = {
+      shopping_permission: { action: "accept", content: { approve: true } },
+    };
+    const tampered = await confirmCall({
+      requestState: first.message.result?.requestState + "x",
+      inputResponses,
+    });
+    expect(tampered.message.error).toBeDefined();
+    const unsolicited = await confirmCall({ inputResponses });
+    expect(unsolicited.message.result?.isError).toBe(true);
+    backend.row.revision++;
+    const stale = await confirmCall({
+      requestState: first.message.result?.requestState,
+      inputResponses,
+    });
+    expect(stale.message.result?.isError).toBe(true);
+    const forged = await rpc(
+      "tools/call",
+      { name: "confirm_shopping_task", arguments: { taskId, capability, approve: true } },
+      true,
+    );
+    expect(forged.message.result?.isError || forged.message.error).toBeTruthy();
+    expect(backend.confirmFromMcp).not.toHaveBeenCalled();
+  });
+
+  it("uses the protected browser fallback on legacy clients", async () => {
+    const response = await tool("confirm_shopping_task", { taskId, capability });
+    expect(JSON.parse(toolText(response.message))).toMatchObject({
+      status: "pending",
+      confirmationUrl: endpoint.replace("/mcp", "/confirm?task=" + taskId),
+    });
+    expect(backend.confirmFromMcp).not.toHaveBeenCalled();
+  });
+
+  it("rejects an expired confirmation without approving", async () => {
+    const first = await confirmCall();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 301_000);
+    try {
+      const expired = await confirmCall({
+        requestState: first.message.result?.requestState,
+        inputResponses: { shopping_permission: { action: "accept", content: { approve: true } } },
+      });
+      expect(expired.message.error).toBeDefined();
+      expect(backend.confirmFromMcp).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

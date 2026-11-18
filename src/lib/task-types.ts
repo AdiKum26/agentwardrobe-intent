@@ -59,6 +59,7 @@ export type TaskState = {
   taskVersion: number;
   expiresAt: string;
   confirmedAt?: string;
+  confirmationMethod?: "shopper-passcode" | "mcp-host-form";
   cart: TaskLine[];
   reviews: Review[];
   order?: Receipt;

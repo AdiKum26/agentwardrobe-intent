@@ -34,6 +34,7 @@ import {
   capabilityTask,
   changeCart,
   confirm,
+  confirmFromMcp,
   digest,
   evidence,
   exportBundle,
@@ -223,6 +224,43 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe("host-mediated demo consent", () => {
+  it("approves only the expected pending revision and atomically records its distinct provenance", async () => {
+    const row = memory.tasks.get(id)!;
+    row.state.status = "pending";
+    await expect(confirmFromMcp(id, "wrong-capability", 0)).rejects.toThrow(
+      "Invalid task capability",
+    );
+    await expect(confirmFromMcp(id, capability, 1)).rejects.toThrow("Task changed");
+    memory.failEvidence = true;
+    await expect(confirmFromMcp(id, capability, 0)).rejects.toThrow("evidence");
+    expect(row.state.status).toBe("pending");
+    memory.failEvidence = false;
+    expect(await confirmFromMcp(id, capability, 0)).toMatchObject({
+      taskId: id,
+      status: "approved",
+      constraints: DEMO_CONSTRAINTS,
+    });
+    expect(row.state.browserHash).toBeUndefined();
+    expect(row.state.confirmedInstruction).toBe(row.state.instruction);
+    expect(memory.events.at(-1)).toMatchObject({
+      type: "intent_confirmed",
+      provenance: "shopper:mcp-host-form",
+      payload: { confirmationMethod: "mcp-host-form" },
+    });
+    await expect(confirmFromMcp(id, capability, row.revision)).rejects.toThrow("Task changed");
+  });
+  it("does not revive expired tasks or completed orders", async () => {
+    const row = memory.tasks.get(id)!;
+    row.state.status = "pending";
+    row.state.expiresAt = new Date(Date.now() - 1).toISOString();
+    await expect(confirmFromMcp(id, capability, 0)).rejects.toThrow("expired");
+    row.state.status = "completed";
+    await expect(confirmFromMcp(id, capability, 0)).rejects.toThrow("Task changed");
+    expect(memory.events).toHaveLength(0);
+  });
 });
 
 const state = () => memory.tasks.get(id)!.state;

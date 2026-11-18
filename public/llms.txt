@@ -4,13 +4,14 @@ A merchant-controlled shopping-agent demonstration. No real payments or fulfillm
 
 ## Start here
 
-Connect an MCP client to /mcp (Streamable HTTP POST). Only four tools are exposed:
-- prepare_shopping_task: submit the agent-reported instruction and proposed constraints; returns pending task, private task capability and shopper confirmation URL.
+Connect an MCP client to /mcp (Streamable HTTP POST; MCP 2026-07-28 and legacy 2025-11-25). Five tools are exposed:
+- prepare_shopping_task: first ask concise questions for missing product type, size, color, quantity or total budget. Submit only the shopping instruction and agreed constraints; returns pending task, private capability and fallback confirmation URL.
+- confirm_shopping_task: present one native, task-bound confirmation in compatible ChatGPT clients. Accept only the host form response, never an agent-supplied approval argument. Decline or cancel leaves the task pending; stop shopping. Other clients receive the protected browser confirmation link.
 - get_shopping_task: check progress using that task capability.
 - create_browser_launch: after shopper confirmation and merchant allowance, issue a 60-second single-use URL. Open it in the shopping browser; launch code is in the fragment and becomes an HttpOnly cookie.
 - read_agent_page: read authorized pages as md/json/yaml using the task capability. It shares the server cart with the admitted browser.
 
-The shopper must open /confirm?task=<id> and sign in with the separate shopper passcode. A task capability, task URL, user agent or ?session= value cannot approve consent. The merchant controls admission at /agent-sessions. Shopping permission expires after at most 30 minutes and permits one demo order. The browser and MCP client have separate cookies.
+The shopper confirms the exact scope through the native host form; the evidence identifies this as client-mediated demo consent, not authenticated shopper identity. The fallback /confirm?task=<id> uses a separate shopper passcode. A task capability, task URL, user agent or ?session= value alone cannot approve consent. The merchant controls admission at /agent-sessions and can leave an existing integration allowed across tasks. Shopping permission expires after at most 30 minutes and permits one demo order. The browser and MCP client have separate cookies. Always redeem a fresh launch for the current task, keep its tab visibly selected, and check that the final receipt taskId matches; an old browser tab is not evidence of current-task completion.
 
 ## Admitted browser pages
 

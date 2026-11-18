@@ -189,7 +189,7 @@ export async function prepareTask(instruction: string, proposed: unknown, origin
     capability,
     status: "pending",
     confirmationUrl: `${origin}/confirm?task=${id}`,
-    note: "Ask the shopper to open the confirmation link and sign in with their separate shopper passcode. Capability cannot approve the task. Provider is ChatGPT — demo identity.",
+    note: "Call confirm_shopping_task to show the shopper one native confirmation in ChatGPT. If unsupported, use confirmationUrl with the separate shopper passcode. Capability alone cannot approve. Provider is ChatGPT — demo identity.",
   };
 }
 export async function capabilityTask(id: string, capability: string) {
@@ -219,6 +219,7 @@ export async function confirm(
       .min(1)
       .max(4000)
       .parse(instruction ?? row.state.confirmedInstruction ?? row.state.instruction),
+    confirmationMethod: "shopper-passcode",
     taskVersion: editing ? version + 1 : version,
     status: editing ? "pending" : "approved",
     expiresAt: new Date(Date.now() + parsed.minutes * 60_000).toISOString(),
@@ -243,6 +244,50 @@ export async function confirm(
       ),
     ]),
   );
+}
+// Only called after a validated, task-bound MCP host elicitation response.
+// This records host-mediated demo consent, not an authenticated shopper identity.
+export async function confirmFromMcp(id: string, capability: string, revision: number) {
+  const row = await capabilityTask(id, capability);
+  if (row.revision !== revision || row.state.status !== "pending" || row.state.order)
+    throw new Error("Task changed; request a new confirmation.");
+  if (Date.parse(row.state.expiresAt) <= Date.now())
+    throw new Error("Task expired; prepare a new shopping task.");
+  const state: TaskState = {
+    ...row.state,
+    status: "approved",
+    confirmedInstruction: row.state.confirmedInstruction ?? row.state.instruction,
+    confirmationMethod: "mcp-host-form",
+    confirmedAt: nowISO(),
+    expiresAt: new Date(Date.now() + row.state.constraints.minutes * 60_000).toISOString(),
+  };
+  delete state.browserHash;
+  delete state.launchHash;
+  delete state.launchExpiresAt;
+  const task = publicTask(
+    await commit(row, state, [
+      event(
+        "intent_confirmed",
+        {
+          instruction: state.instruction,
+          confirmedInstruction: state.confirmedInstruction,
+          constraints: state.constraints,
+          taskVersion: state.taskVersion,
+          expiresAt: state.expiresAt,
+          confirmationMethod: "mcp-host-form",
+          identityAssurance: "Demo client-mediated consent; shopper identity is not authenticated",
+        },
+        "shopper:mcp-host-form",
+      ),
+    ]),
+  );
+  return {
+    taskId: task.id,
+    status: task.status,
+    constraints: task.constraints,
+    expiresAt: task.expiresAt,
+    next: "Create a fresh browser launch for this task. Keep its tab selected in the visible cloud-browser preview. Verify the final receipt taskId matches this task.",
+  };
 }
 export async function issueLaunch(id: string, capability: string, origin: string) {
   const row = await capabilityTask(id, capability);

@@ -256,6 +256,14 @@ function Sessions() {
                       ? `Confirmed ${new Date(task.confirmedAt).toLocaleString()}`
                       : "Agent-reported instruction — awaiting shopper confirmation"}
                   </p>
+                  {task.confirmedAt && task.confirmationMethod === "mcp-host-form" && (
+                    <p
+                      className="mt-2 text-xs text-muted-foreground"
+                      data-testid="confirmation-method"
+                    >
+                      Confirmed in ChatGPT · host-mediated demo consent
+                    </p>
+                  )}
                   <p className="mt-2 whitespace-pre-wrap text-sm">{task.instruction}</p>
                   {task.confirmedInstruction && (
                     <p className="mt-2 whitespace-pre-wrap text-sm">

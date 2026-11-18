@@ -41,8 +41,8 @@ function Connect() {
             constraints.
           </li>
           <li>
-            The shopper opens the confirmation link and uses the separate shopper passcode to
-            confirm scope.
+            <code>confirm_shopping_task</code> shows one confirmation of the exact scope inside a
+            compatible ChatGPT client. Other clients use the protected confirmation link.
           </li>
           <li>
             <code>get_shopping_task</code> checks approval and progress.
