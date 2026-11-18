@@ -4,7 +4,17 @@ import type { cartTotals } from "./catalog";
 export const constraintsSchema = z.object({
   category: z.enum(["men", "women", "kids", "shoes", "accessories"]),
   type: z.string().trim().min(1).max(100),
-  size: z.string().trim().min(1).max(30),
+  size: z
+    .string()
+    .trim()
+    .min(1)
+    .max(30)
+    .transform((size) =>
+      size
+        .replace(/^US\s*(?:size\s*)?(?=\d)/i, "")
+        .replace(/\s+US$/i, "")
+        .trim(),
+    ),
   color: z.string().trim().min(1).max(50),
   quantity: z.number().int().min(1).max(10),
   maxTotal: z.number().finite().positive().max(10000),

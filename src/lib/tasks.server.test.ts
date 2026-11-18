@@ -659,3 +659,15 @@ describe("supporting telemetry and retained evidence", () => {
       expect(serialized).not.toContain(credential);
   });
 });
+
+describe("US shoe size normalization", () => {
+  it.each(["US 9", "US size 9", "9 US", "9"])(
+    "keeps the authorized numeric size when supplied as %s",
+    async (size) => {
+      memory.tasks.get(id)!.state.constraints.size = size;
+      const admitted = await browserAdmission();
+      expect(admitted.row.state.constraints.size).toBe("9");
+      expect((await reviewCart()).decision).toBe("approved");
+    },
+  );
+});

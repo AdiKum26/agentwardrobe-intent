@@ -123,7 +123,11 @@ export async function loadTask(id: string): Promise<TaskRow> {
   ID.parse(id);
   const { data, error } = await db.from("shopping_tasks").select("*").eq("id", id).single();
   if (error || !data) throw new Error("Task unavailable");
-  return data as TaskRow;
+  const row = data as TaskRow;
+  return {
+    ...row,
+    state: { ...row.state, constraints: constraintsSchema.parse(row.state.constraints) },
+  };
 }
 export function publicTask(row: TaskRow): PublicTask {
   const {
@@ -306,9 +310,10 @@ export async function issueLaunch(id: string, capability: string, origin: string
     p.version,
   );
   return {
+    taskId: id,
     launchUrl: `${origin}/launch#${id}:${code}`,
     expiresInSeconds: 60,
-    note: "Open this URL in the cloud browser. Single-use demo admission; expires in 60 seconds.",
+    note: "Navigate the visibly selected foreground cloud-browser tab to this fresh launch URL. Explicitly select the store tab after opening it and keep it selected; background tabs are not visible in the preview. Single-use demo admission; expires in 60 seconds. Verify that the final receipt taskId matches this taskId before reporting completion.",
   };
 }
 export async function redeem(id: string, code: string) {
