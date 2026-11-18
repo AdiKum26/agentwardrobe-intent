@@ -14,8 +14,8 @@
 - [ ] Deterministic expiry-during-lock-wait check — managed query calls did not overlap; requires independent privileged PostgreSQL sessions
 - [x] Verify the application judge and server receipt in a deployed Chrome rehearsal — Classic Sneakers rejected at $126.35; Essential Sneakers approved and recorded at $104.75 (task version 2, policy version 6)
 - [x] Publish/rehearse MCP + ChatGPT cloud-browser flow in presenter's account
-- [ ] Verify native in-chat confirmation in presenter's ChatGPT account after publication
-- [ ] Record success, budget correction and merchant denial clips
+- [x] Verify native in-chat confirmation in presenter's ChatGPT account — one $104.75 receipt, gateway review and matching evidence; normalized US shoe sizing after rehearsal
+- [ ] Record the simplified three-scene demo: ChatGPT conversation/confirmation, live browser purchase, merchant dashboard
 
 Later: verified provider adapters, shopper/merchant accounts, MCP OAuth, tenant isolation, inventory reservation, real payments. Demo identity is not authenticated provider attribution; evidence is ordinary database records, not tamper-proof.
 
