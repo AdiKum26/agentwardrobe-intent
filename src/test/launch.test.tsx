@@ -1,17 +1,27 @@
 import { render, screen } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import {
   createBrowserHistory,
-  createRootRoute,
   createRoute,
   createRouter,
-  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ redeemLaunch: vi.fn() }));
 vi.mock("@/lib/tasks.functions", () => ({ redeemLaunch: mocks.redeemLaunch }));
+vi.mock("@/lib/cart", () => ({
+  CartProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("@/components/store/SiteHeader", () => ({
+  SiteHeader: () => null,
+  SiteFooter: () => null,
+}));
+vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }));
+vi.mock("@/lib/tracker", () => ({ track: vi.fn() }));
 import { Route } from "@/routes/launch";
+import { Route as root } from "@/routes/__root";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -20,13 +30,21 @@ it("clears the launch credential without discarding router history and redeems o
   const history = createBrowserHistory();
   const initialState = { ...window.history.state };
   mocks.redeemLaunch.mockRejectedValue(new Error("Test redemption response"));
-  const root = createRootRoute({ component: Outlet });
+  const options = root.options as typeof root.options & {
+    shellComponent: (props: { children: ReactNode }) => ReactNode;
+  };
+  vi.spyOn(options, "shellComponent").mockImplementation(({ children }) => <>{children}</>);
+  vi.spyOn(root.options, "head").mockReturnValue({});
   const launch = createRoute({
     getParentRoute: () => root,
     path: "/launch",
     component: Route.options.component!,
   });
-  const router = createRouter({ routeTree: root.addChildren([launch]), history });
+  const router = createRouter({
+    routeTree: root.addChildren([launch]),
+    history,
+    context: { queryClient: new QueryClient() },
+  });
   render(<RouterProvider router={router} />);
   await screen.findByText("Test redemption response");
   expect(window.location.hash).toBe("");

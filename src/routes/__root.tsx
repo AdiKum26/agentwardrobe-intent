@@ -148,7 +148,7 @@ function RootComponent() {
           <main className="flex-1">
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <AdmissionGate
-              key={`${location.state.__TSR_key ?? ""}:${location.href}`}
+              key={`${location.state.__TSR_key ?? ""}:${location.pathname}${location.searchStr}`}
               pathname={location.pathname}
             >
               <Tracking />
