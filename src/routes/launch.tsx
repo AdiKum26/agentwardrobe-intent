@@ -20,7 +20,8 @@ function Launch() {
     if (started.current) return;
     started.current = true;
     const fragment = window.location.hash.slice(1);
-    history.replaceState(null, "", window.location.pathname);
+    // Keep TanStack's entry key/index when removing the one-use credential.
+    history.replaceState(history.state, "", window.location.pathname);
     const [id, code, extra] = fragment.split(":");
     if (!id || !code || extra || fragment.length > 300) {
       setError("This launch link is incomplete. Ask the agent for a new browser launch.");
