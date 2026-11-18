@@ -74,9 +74,11 @@ export async function handleMcp(request: Request): Promise<Response> {
           constraints: task.constraints,
           receipt: task.order ?? null,
           next:
-            task.status === "pending"
-              ? "Ask shopper to confirm; task capability cannot approve"
-              : "Create a browser launch to shop",
+            task.status === "completed"
+              ? "Demo order completed; return the receipt to the shopper. This task cannot shop again."
+              : task.status === "pending"
+                ? "Ask shopper to confirm; task capability cannot approve"
+                : "Create a browser launch to shop",
         };
       }),
   );

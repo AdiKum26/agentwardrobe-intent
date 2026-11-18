@@ -20,6 +20,9 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Local pitch recording assets and evidence (not application source)
+/demo/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

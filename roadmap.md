@@ -12,7 +12,7 @@
 - [x] Verify gateway model discovery and a real gateway text call in Lovable
 - [x] Verify real database rollback, concurrent CAS, transaction-clock expiry, and private access
 - [ ] Deterministic expiry-during-lock-wait check — managed query calls did not overlap; requires independent privileged PostgreSQL sessions
-- [ ] Verify the application judge and server receipt in a deployed rehearsal
+- [x] Verify the application judge and server receipt in a deployed Chrome rehearsal — Classic Sneakers rejected at $126.35; Essential Sneakers approved and recorded at $104.75 (task version 2, policy version 6)
 - [ ] Publish/rehearse MCP + ChatGPT cloud-browser flow in presenter's account
 - [ ] Record success, budget correction and merchant denial clips
 
