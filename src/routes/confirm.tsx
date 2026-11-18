@@ -133,7 +133,17 @@ function PermissionForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [now, setNow] = useState(Date.now);
   const approved = task.status === "approved";
+  const expired = approved && Date.parse(task.expiresAt) <= now;
+  useEffect(() => {
+    if (!approved) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, Date.parse(task.expiresAt) - Date.now()) + 1,
+    );
+    return () => clearTimeout(timer);
+  }, [approved, task.expiresAt]);
   const completed = task.status === "completed";
   const field = "mt-1 w-full rounded border bg-background px-3 py-2";
   const submit = async (e: FormEvent) => {
@@ -196,10 +206,10 @@ function PermissionForm({
       <div
         role="status"
         data-testid="permission-status"
-        className={`rounded-lg border p-4 text-sm ${approved || completed ? "border-success bg-success/10" : "bg-secondary"}`}
+        className={`rounded-lg border p-4 text-sm ${(approved && !expired) || completed ? "border-success bg-success/10" : "bg-secondary"}`}
       >
-        <strong className="capitalize">{task.status}</strong> · permission version{" "}
-        {task.taskVersion}
+        <strong className="capitalize">{expired ? "expired" : task.status}</strong> · permission
+        version {task.taskVersion}
         <p className="mt-1">
           {approved
             ? `Confirmed scope: ${task.constraints.quantity} × ${task.constraints.type}, size ${task.constraints.size}, ${task.constraints.color}; at most ${money(task.constraints.maxTotal)} total.`
@@ -208,7 +218,13 @@ function PermissionForm({
               : "Review these constraints before approving."}
         </p>
         <p className="mt-1">Expires {new Date(task.expiresAt).toLocaleString()}</p>
-        {approved && (
+        {expired && (
+          <p className="mt-2">
+            This approval has expired. Prepare the displayed scope as a new pending version, then
+            confirm it again before asking the agent to shop.
+          </p>
+        )}
+        {approved && !expired && (
           <p className="mt-2">
             Return to your agent and ask it to create a browser launch. Editing below creates a new
             pending version and suspends this permission until you confirm again.
@@ -363,9 +379,11 @@ function PermissionForm({
           <Button type="submit" disabled={busy} data-testid="confirm-permission">
             {busy
               ? "Saving…"
-              : approved
-                ? "Save edited scope for confirmation"
-                : "Confirm this shopping permission"}
+              : expired
+                ? "Prepare renewed permission"
+                : approved
+                  ? "Save edited scope for confirmation"
+                  : "Confirm this shopping permission"}
           </Button>
         </form>
       )}
